@@ -1,0 +1,9 @@
+begin(T1)
+R(T1,x2)
+
+begin(T2)
+W(T2,x2,222)
+end(T2)
+
+R(T1,x2)
+end(T1)

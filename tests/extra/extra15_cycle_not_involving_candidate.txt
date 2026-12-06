@@ -1,0 +1,16 @@
+begin(T1)
+begin(T2)
+
+R(T1,x2)
+W(T1,x4,14)
+
+R(T2,x4)
+W(T2,x2,22)
+
+end(T2)
+
+begin(T3)
+R(T3,x6)
+end(T3)
+
+end(T1)

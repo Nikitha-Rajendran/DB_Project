@@ -1,0 +1,9 @@
+fail(2)
+begin(T1)
+R(T1,x1)
+
+fail(3)
+recover(3)
+
+recover(2)
+end(T1)
