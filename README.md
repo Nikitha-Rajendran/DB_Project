@@ -13,7 +13,7 @@ The implementation uses the Python standard library. No additional Python packag
 
 ## 2. Execution
 
-Run all commands from the submission directory.
+Extract DB_Project_Code.zip and run all commands from the extracted code directory containing run.sh.
 
 Set the launcher permission if required:
 
@@ -71,6 +71,8 @@ The additional tests include 26 file-based tests and four internal tests.
 All 57 test cases were verified against their expected behaviour.
 
 ## 5. ReproZip Execution
+
+Place the separately submitted DB_Project.rpz file in the extracted code directory. The following commands must be executed on a compatible Linux system.
 
 The package `DB_Project.rpz` was generated on the NYU Linux
 server using Python 3.12.7 and ReproZip 1.3.2 (x86_64).
