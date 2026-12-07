@@ -1,0 +1,99 @@
+RepCRec – Expected Results for Additional Test Cases
+
+The following tests were developed independently of the 27 course-provided sample tests.
+
+01. Repeated Failure and Recovery
+T1 waits for site 2, resumes after recovery, reads x1 = 10 and x2 = 20, and commits.
+
+02. All Replicas Unavailable
+T1 waits until a replica becomes available. The write of x2 = 99 is applied only at site 3. T1 commits.
+
+03. Recovered Replica Snapshot
+T1 waits for a valid snapshot, reads x2 = 20 after recovery, and commits.
+
+04. Begin Before Failure
+T1 reads its original snapshot value x6 = 60 and commits.
+
+05. Three-Transaction RW Cycle
+T1 and T2 commit. T3 aborts because its commit would create an SSI cycle.
+
+06. RW Chain Without Cycle
+All three transactions commit because the dependency chain does not form a cycle.
+
+07. FIFO Wait Order
+T2 resumes before T1, following the order in which their operations entered the wait queue. Both commit.
+
+08. Unavailable Odd-Indexed Variable
+T1 waits for site 2 to recover, writes x1 = 111, and commits.
+
+09. Duplicate Site Events
+Repeated failure and recovery commands do not corrupt site state. T1 reads x1 = 10 and commits.
+
+10. Aborted Writer and FCW
+T1 aborts under Available Copies. T2 commits because an aborted writer does not trigger First-Committer-Wins.
+
+11. Old Commit and FCW
+T1 and T2 both commit because the earlier commit precedes the second transaction's start time.
+
+12. Repeated Write to the Same Variable
+T1 reads its latest tentative value, x2 = 222, and commits. All ten replicas contain x2 = 222.
+
+13. Active Transaction and Graph Validation
+T2 commits while T1 remains active. T1 subsequently aborts because its commit would create an SSI cycle.
+
+15. Cycle Validation
+T2 and T3 commit. T1 aborts due to an SSI cycle involving T1.
+
+16. Available Copies Validation Priority
+Both transactions abort under Available Copies. This violation is reported before other commit-time checks.
+
+17. FCW Validation Priority
+T1 commits. T2 aborts under First-Committer-Wins because both transactions write x6.
+
+18. Repeated Snapshot Reads
+T1 reads x2 = 20 both before and after T2 commits x2 = 222. Both transactions commit.
+
+19. Read, Write and Read Again
+T1 initially reads x2 = 20, writes x2 = 222, reads its own tentative value, and commits.
+
+20. Duplicate Wait Message Suppression
+T1's wait message is not repeated following unrelated recovery events. T1 eventually reads x1 = 10 and commits.
+
+21. End of Input With Waiting Transaction
+T1 remains waiting when the input ends. No automatic commit or abort is performed.
+
+22. Dump Excludes Tentative Writes
+The dump excludes T1's uncommitted write of x2 = 222. After T2 commits x4 = 444, the dump reflects that committed value.
+
+24. Repeated Write After Site Failure
+T1 aborts under Available Copies because site 1 failed after an earlier write, even though T1 subsequently wrote again.
+
+25. Queued Read, Write and End
+After site recovery, T1 completes its pending read, writes x4 = 444, reads its own value, and commits.
+
+26. Duplicate Begin and Completed Transaction
+T1 retains its transaction state, writes and reads x2 = 111, and commits. T2 subsequently reads the committed value and commits.
+
+27. Operations After Abort
+T1 aborts under Available Copies. Its subsequent operations do not affect committed storage. T2 reads x2 = 20 and commits.
+
+30. Simultaneous Transaction Retries
+T3, T1 and T2 resume in FIFO order. Each completes its queued operations and commits.
+
+Additional Internal Checks
+
+14. Cycle Without Consecutive RW Edges
+The dangerous-cycle check returns False.
+
+23. Divergent Replica WW Dependency
+The correct write-write dependency is recorded using global commit history despite differences between physical replicas.
+
+28. Long Mixed-Dependency Cycle
+The dangerous-cycle check detects the qualifying cycle.
+
+29. Wraparound RW Cycle
+Consecutive RW edges across the cycle boundary are correctly detected.
+
+Validation Summary
+
+27 course-provided tests and 30 additional tests were successfully evaluated against their expected behaviour.

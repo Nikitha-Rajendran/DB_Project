@@ -70,6 +70,8 @@ The additional tests include 26 file-based tests and four internal tests.
 
 All 57 test cases were verified against their expected behaviour.
 
+The expected behaviour of the 30 additional tests is documented in tests/EXPECTED_RESULTS.txt.
+
 ## 5. ReproZip Execution
 
 Place the separately submitted DB_Project.rpz file in the extracted code directory. The following commands must be executed on a compatible Linux system.
