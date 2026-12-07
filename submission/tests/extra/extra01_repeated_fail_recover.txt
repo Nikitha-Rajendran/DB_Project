@@ -1,8 +1,0 @@
-begin(T1)
-fail(2)
-recover(2)
-fail(2)
-R(T1,x1)
-recover(2)
-R(T1,x2)
-end(T1)

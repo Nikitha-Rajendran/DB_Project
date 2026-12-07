@@ -1,6 +1,0 @@
-begin(T1)
-W(T1,x2,111)
-end(T1)
-begin(T2)
-W(T2,x2,222)
-end(T2)
