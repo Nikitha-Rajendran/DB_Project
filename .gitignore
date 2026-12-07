@@ -1,3 +1,8 @@
 .DS_Store
 __pycache__/
 *.pyc
+extra_final.txt
+extra_results.txt
+official_final.txt
+official_results.txt
+source_changes.txt

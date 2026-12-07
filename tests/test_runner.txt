@@ -1,7 +1,0 @@
-cat > tests/test_runner.txt <<'EOF'
-begin(T1)
-R(T1,x2)
-W(T1,x4,99)
-end(T1)
-dump()
-EOF
