@@ -1,0 +1,915 @@
+diff --git a/src/data_manager.py b/src/data_manager.py
+index 7627fdc..1b63842 100644
+--- a/src/data_manager.py
++++ b/src/data_manager.py
+@@ -33,6 +33,20 @@ class DataManager:
+     """
+ 
+     def __init__(self, site_id: int):
++        """
++        Purpose:
++            Initializes a database site and its committed variable versions.
++
++        Inputs:
++            site_id: Unique site identifier from 1 through 10.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Initializes site availability, failure and recovery histories,
++            and committed variable storage.
++        """
+         self.site_id = site_id
+         self.is_up = True
+ 
+@@ -46,9 +60,18 @@ class DataManager:
+ 
+     def _initialize_variables(self) -> None:
+         """
+-        Creates the variables stored at this site.
++        Purpose:
++            Initializes variables assigned to this site.
++
++        Inputs:
++            None beyond the current DataManager instance.
++
++        Outputs:
++            None.
+ 
+-        Every initial value is committed at logical time 0.
++        Side Effects:
++            Populates the versions dictionary with initial committed
++            values of 10 times the variable identifier at logical time 0.
+         """
+ 
+         for variable_id in range(1, 21):
+@@ -65,11 +88,19 @@ class DataManager:
+ 
+     def _belongs_at_site(self, variable_id: int) -> bool:
+         """
+-        Returns True if the variable is stored at this site.
++        Purpose:
++            Determines whether a variable belongs at this site.
++            Even variables are replicated at every site.
++            Odd variables belong at site 1 + (variable_id % 10).
+ 
+-        Even variables are replicated at every site.
+-        Odd variables occur only at site:
+-            1 + (variable_id mod 10)
++        Inputs:
++            variable_id: Integer identifier of the variable.
++
++        Outputs:
++            True if the variable belongs at this site; otherwise False.
++
++        Side Effects:
++            None.
+         """
+ 
+         if variable_id % 2 == 0:
+@@ -81,14 +112,37 @@ class DataManager:
+ 
+     def has_variable(self, variable_id: int) -> bool:
+         """
+-        Returns True if this site stores the variable.
++        Purpose:
++            Checks whether this site stores the specified variable.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++
++        Outputs:
++            True if the variable exists at this site; otherwise False.
++
++        Side Effects:
++            None.
+         """
+         return variable_id in self.versions
+ 
+ 
+     def read_version(self, variable_id: int, start_time: int) -> Version | None:
+         """
+-        Returns the newest committed version visible at start_time.
++        Purpose:
++            Finds the newest committed version visible at the specified
++            snapshot time.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++            start_time: Logical snapshot start time.
++
++        Outputs:
++            The newest Version whose commit time is at or before
++            start_time, or None if no such version exists.
++
++        Side Effects:
++            None.
+         """
+         if not self.has_variable(variable_id):
+             return None
+@@ -110,7 +164,21 @@ class DataManager:
+         writer_transaction_id: str
+     ) -> None:
+         """
+-        Appends a new committed version for the variable at this site.
++        Purpose:
++            Stores a new committed version of a variable at this site.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++            value: Newly committed integer value.
++            commit_time: Logical time of the commit.
++            writer_transaction_id: Identifier of the committing transaction.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Appends a Version to the variable's committed history
++            if the variable is stored at this site.
+         """
+ 
+         if not self.has_variable(variable_id):
+@@ -126,8 +194,18 @@ class DataManager:
+ 
+     def mark_failed(self, current_time: int) -> None:
+         """
+-        Marks this site as failed and records the failure time.
+-        Repeated failure of an already-down site has no effect.
++        Purpose:
++            Marks an available site as failed.
++
++        Inputs:
++            current_time: Logical time of the failure event.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Sets is_up to False and records the failure time.
++            Repeated failure of an already-down site has no effect.
+         """
+         if not self.is_up:
+             return
+@@ -138,8 +216,19 @@ class DataManager:
+ 
+     def mark_recovered(self, current_time: int) -> None:
+         """
+-        Marks this site as recovered and records the recovery time.
+-        Repeated recovery of an already-up site has no effect.
++        Purpose:
++            Marks a failed site as recovered.
++
++        Inputs:
++            current_time: Logical time of the recovery event.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Sets is_up to True and records the recovery time.
++            Repeated recovery of an already-up site has no effect.
++            Does not automatically update committed variable versions.
+         """
+         if self.is_up:
+             return
+@@ -150,8 +239,19 @@ class DataManager:
+ 
+     def valid_read(self, variable_id: int, start_time: int) -> bool:
+         """
+-        Returns True if this site contains a committed version that is valid
+-        for a transaction that began at start_time.
++        Purpose:
++            Determines whether a locally stored committed version is
++            valid for the specified snapshot.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++            start_time: Logical start time of the transaction.
++
++        Outputs:
++            True if a valid snapshot version exists; otherwise False.
++
++        Side Effects:
++            None.
+         """
+ 
+         version = self.read_version(variable_id, start_time)
+diff --git a/src/main.py b/src/main.py
+index f9fba9d..685cb72 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -4,6 +4,21 @@ from src.transaction_manager import TransactionManager
+ 
+ 
+ def main() -> None:
++    """
++    Purpose:
++        Initializes the transaction manager and processes input commands.
++
++    Inputs:
++        Command lines received through standard input.
++
++    Outputs:
++        None.
++
++    Side Effects:
++        Creates a TransactionManager instance, processes commands,
++        updates database state, and produces command-related output.
++    """
++        
+     transaction_manager = TransactionManager()
+ 
+     for line in sys.stdin:
+diff --git a/src/serialization_graph.py b/src/serialization_graph.py
+index a9556c0..0d40dc2 100644
+--- a/src/serialization_graph.py
++++ b/src/serialization_graph.py
+@@ -15,12 +15,36 @@ Side Effects:
+ 
+ class SerializationGraph:
+     def __init__(self):
++        """
++        Purpose:
++            Initializes an empty serialization graph.
++
++        Inputs:
++            None beyond the current instance.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Initializes the edges dictionary.
++        """
+         # transaction_id -> list of outgoing edges
+         self.edges: dict[str, list[tuple[str, str]]] = {}
+ 
+     def add_transaction(self, transaction_id: str) -> None:
+         """
+-        Adds a transaction node if it does not already exist.
++        Purpose:
++            Adds a transaction node to the serialization graph.
++
++        Inputs:
++            transaction_id: Identifier of the transaction.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Creates an empty outgoing edge list if the transaction
++            does not already exist in the graph.
+         """
+         if transaction_id not in self.edges:
+             self.edges[transaction_id] = []
+@@ -32,8 +56,21 @@ class SerializationGraph:
+         edge_type: str
+     ) -> None:
+         """
+-        Adds a directed dependency edge:
+-            source --edge_type--> destination
++        Purpose:
++            Adds a directed dependency between two transactions.
++
++        Inputs:
++            source: Identifier of the source transaction.
++            destination: Identifier of the destination transaction.
++            edge_type: Dependency type, either rw, wr, or ww.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Creates missing transaction nodes and adds the dependency
++            to the source transaction's outgoing edge list.
++            Duplicate edges are not added.
+         """
+         self.add_transaction(source)
+         self.add_transaction(destination)
+@@ -45,7 +82,18 @@ class SerializationGraph:
+ 
+     def remove_transaction(self, transaction_id: str) -> None:
+         """
+-        Removes a transaction and all edges involving it.
++        Purpose:
++            Removes a transaction and its associated dependencies.
++
++        Inputs:
++            transaction_id: Identifier of the transaction to remove.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Removes the transaction node and all incoming and
++            outgoing edges associated with it.
+         """
+         self.edges.pop(transaction_id, None)
+ 
+@@ -58,13 +106,38 @@ class SerializationGraph:
+ 
+     def has_cycle(self) -> bool:
+         """
+-        Returns True if the directed graph contains any cycle.
++        Purpose:
++            Detects whether the directed graph contains any cycle
++            using depth-first search.
++
++        Inputs:
++            None beyond the current graph instance.
++
++        Outputs:
++            True if a directed cycle exists; otherwise False.
++
++        Side Effects:
++            None. The serialization graph remains unchanged.
+         """
+ 
+         visited = set()
+         recursion_stack = set()
+ 
+         def dfs(node: str) -> bool:
++            """
++            Purpose:
++                Recursively explores outgoing edges to detect a cycle.
++
++            Inputs:
++                node: Identifier of the transaction being explored.
++
++            Outputs:
++                True if a cycle is detected; otherwise False.
++
++            Side Effects:
++                Updates the enclosing visited and recursion_stack sets.
++                Does not modify the serialization graph.
++            """
+             visited.add(node)
+             recursion_stack.add(node)
+ 
+@@ -89,8 +162,20 @@ class SerializationGraph:
+ 
+     def dangerous_cycle(self, candidate_transaction: str) -> bool:
+         """
+-        Returns True if there is a cycle involving the candidate transaction
+-        that contains two consecutive rw edges.
++        Purpose:
++            Detects a cycle involving the candidate transaction
++            that contains two consecutive rw dependencies,
++            including across the cycle boundary.
++
++        Inputs:
++            candidate_transaction: Identifier of the transaction
++                being evaluated for commit.
++
++        Outputs:
++            True if a qualifying cycle exists; otherwise False.
++
++        Side Effects:
++            None. The serialization graph remains unchanged.
+         """
+ 
+         def search(
+@@ -98,6 +183,25 @@ class SerializationGraph:
+             path_nodes: list[str],
+             path_edge_types: list[str]
+         ) -> bool:
++            """
++            Purpose:
++                Recursively explores paths from the candidate
++                transaction to identify qualifying SSI cycles.
++
++            Inputs:
++                current: Identifier of the current transaction.
++                path_nodes: Transaction identifiers along the current path.
++                path_edge_types: Dependency types along the current path.
++
++            Outputs:
++                True if a cycle containing the candidate transaction
++                and two consecutive rw edges is detected;
++                otherwise False.
++
++            Side Effects:
++                None. Recursive calls use new path lists without
++                modifying the serialization graph.
++            """
+ 
+             for destination, edge_type in self.edges.get(current, []):
+ 
+diff --git a/src/transaction.py b/src/transaction.py
+index 63105ac..fa8d8d4 100644
+--- a/src/transaction.py
++++ b/src/transaction.py
+@@ -51,7 +51,23 @@ class Transaction:
+         writer_transaction_id: str | None
+     ) -> None:
+         """
+-        Records a successful committed read.
++        Purpose:
++            Records a successful read of a committed variable version.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++            value: Committed value returned by the read.
++            source_site: Identifier of the site serving the read.
++            commit_time: Logical commit time of the version read.
++            writer_transaction_id: Identifier of the transaction that
++                committed the version, or None for an initial value.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Updates the transaction's reads dictionary with the value,
++            source site, commit time, and writer information.
+         """
+         self.reads[variable_id] = {
+             "value": value,
+@@ -69,7 +85,23 @@ class Transaction:
+         write_time: int
+     ) -> None:
+         """
+-        Records a tentative write, its exact target sites, and execution time.
++        Purpose:
++            Records a tentative write and preserves its execution history.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++            value: Tentative integer value to be written.
++            target_sites: List of available site identifiers targeted
++                by the write.
++            write_time: Logical time at which the write executes.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Appends the write to write_history and updates tentative_writes,
++            write_sites, and write_times for the variable.
++            Does not modify committed site values.
+         """
+         self.write_history.append(
+             {
+@@ -86,6 +118,17 @@ class Transaction:
+ 
+     def get_own_write(self, variable_id: int) -> int | None:
+         """
+-        Returns this transaction's tentative value for the variable, if present.
++        Purpose:
++            Retrieves the transaction's own tentative write for a variable.
++
++        Inputs:
++            variable_id: Integer identifier of the variable.
++
++        Outputs:
++            The latest tentative value written by this transaction,
++            or None if the transaction has not written the variable.
++
++        Side Effects:
++            None.
+         """
+         return self.tentative_writes.get(variable_id)
+\ No newline at end of file
+diff --git a/src/transaction_manager.py b/src/transaction_manager.py
+index 0630b53..6361a96 100644
+--- a/src/transaction_manager.py
++++ b/src/transaction_manager.py
+@@ -25,6 +25,21 @@ class TransactionManager:
+     """
+ 
+     def __init__(self):
++        """
++        Purpose:
++            Initializes the central transaction manager.
++
++        Inputs:
++            None beyond the current instance.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Initializes logical time, ten database sites, transaction
++            storage, committed transaction history, the serialization
++            graph, and the waiting queue.
++        """
+         self.current_time = 0
+ 
+         self.sites = {
+@@ -39,8 +54,20 @@ class TransactionManager:
+ 
+     def begin(self, transaction_id: str) -> None:
+         """
+-        Starts a new transaction using the current logical time as its
+-        snapshot start time.
++        Purpose:
++            Starts a transaction using the current logical time
++            as its snapshot start time.
++
++        Inputs:
++            transaction_id: Unique identifier of the transaction.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Creates a Transaction instance and adds its node to
++            the serialization graph. Duplicate transaction identifiers
++            are ignored.
+         """
+ 
+         if transaction_id in self.transactions:
+@@ -55,9 +82,20 @@ class TransactionManager:
+ 
+     def process_line(self, line: str) -> None:
+         """
+-        Processes one input line.
++        Purpose:
++            Parses and processes a single input line.
++
++        Inputs:
++            line: Raw input line containing a command or comment.
++
++        Outputs:
++            None.
+ 
+-        Every input line advances logical time by one.
++        Side Effects:
++            Advances logical time, removes inline comments, dispatches
++            commands, queues blocked operations, and retries waiting
++            transactions after nonempty commands. Invalid input is
++            reported to standard error.
+         """
+         self.current_time += 1
+ 
+@@ -182,7 +220,22 @@ class TransactionManager:
+ 
+     def read(self, transaction_id: str, variable_id: int) -> None:
+         """
+-        Executes a snapshot read for an active transaction.
++        Purpose:
++            Executes a snapshot read for an active transaction.
++
++        Inputs:
++            transaction_id: Identifier of the reading transaction.
++            variable_id: Integer identifier of the requested variable.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Prints the transaction's tentative value or a valid committed
++            snapshot value. Records successful committed reads.
++            Queues the operation if eligible sites are unavailable,
++            or aborts the transaction if no valid snapshot exists.
++            Reports unknown transactions to standard error.
+         """
+         if transaction_id not in self.transactions:
+             print(
+@@ -286,8 +339,23 @@ class TransactionManager:
+         value: int
+     ) -> None:
+         """
+-        Records a tentative write at all currently available sites
+-        that store the variable.
++        Purpose:
++            Records a tentative write targeting all currently available
++            sites that store the variable.
++
++        Inputs:
++            transaction_id: Identifier of the writing transaction.
++            variable_id: Integer identifier of the variable.
++            value: Integer value to be written.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Updates tentative writes, target sites, and write history.
++            Queues the operation if no copy is available.
++            Prints write or wait information without modifying committed
++            site values. Reports unknown transactions to standard error.
+         """
+         if transaction_id not in self.transactions:
+             print(
+@@ -373,20 +441,56 @@ class TransactionManager:
+ 
+     def fail(self, site_id: int) -> None:
+         """
+-        Fails a site at the current logical time.
++        Purpose:
++            Simulates the failure of a database site.
++
++        Inputs:
++            site_id: Identifier of the site to fail.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Marks the site unavailable and records the current logical
++            time as its failure time if the site was previously up.
+         """
+         self.sites[site_id].mark_failed(self.current_time)
+ 
+     def recover(self, site_id: int) -> None:
+         """
+-        Recovers a site at the current logical time.
++        Purpose:
++            Simulates the recovery of a failed database site.
++
++        Inputs:
++            site_id: Identifier of the site to recover.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Marks the site available and records its recovery time
++            if it was previously down. Does not automatically refresh
++            stale committed versions.
+         """
+         self.sites[site_id].mark_recovered(self.current_time)
+ 
+     def retry_waiting(self) -> None:
+         """
+-        Retries pending operations in the order transactions became blocked.
+-        If a pending operation succeeds, queued operations resume in order.
++        Purpose:
++            Retries blocked operations in request order and resumes
++            queued operations when possible.
++
++        Inputs:
++            None beyond the current transaction manager instance.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Updates the waiting queue, pending operations, and queued
++            operations. May execute reads, writes, commits, or aborts.
++            Produces the corresponding operation output without
++            advancing logical time.
+         """
+ 
+         waiting_now = list(self.wait_queue)
+@@ -461,7 +565,22 @@ class TransactionManager:
+ 
+     def abort(self, transaction_id: str, reason: str) -> None:
+         """
+-        Aborts a transaction and clears any pending operation.
++        Purpose:
++            Aborts a transaction and prevents its tentative writes
++            from becoming committed.
++
++        Inputs:
++            transaction_id: Identifier of the transaction to abort.
++            reason: Description of the abort condition.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Sets the transaction status to ABORTED, clears pending
++            and queued operations, removes the transaction from the
++            serialization graph, and prints the abort and its reason.
++            Committed site values remain unchanged.
+         """
+         transaction = self.transactions[transaction_id]
+         
+@@ -480,9 +599,20 @@ class TransactionManager:
+             operation: dict
+         ) -> bool:
+             """
+-            Queues an operation if the transaction is currently blocked.
++            Purpose:
++                Queues an operation when its transaction is blocked.
++
++            Inputs:
++                transaction_id: Identifier of the transaction.
++                operation: Dictionary describing a read, write,
++                    or end operation and its associated arguments.
+ 
+-            Returns True if the operation was queued.
++            Outputs:
++                True if the operation was queued; otherwise False.
++
++            Side Effects:
++                Appends the operation to the transaction's queued
++                operations if a pending operation exists.
+             """
+ 
+             transaction = self.transactions.get(transaction_id)
+@@ -498,8 +628,21 @@ class TransactionManager:
+ 
+     def commit(self, transaction_id: str) -> None:
+         """
+-        Commits all tentative writes of the transaction to the exact
+-        target sites recorded when each write executed.
++        Purpose:
++            Commits the transaction's tentative writes to their
++            recorded target sites after successful validation.
++
++        Inputs:
++            transaction_id: Identifier of the transaction to commit.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Appends committed versions to the recorded target sites,
++            updates committed transaction history, sets the transaction
++            status to COMMITTED, clears its pending operation,
++            and prints the commit result.
+         """
+ 
+         transaction = self.transactions[transaction_id]
+@@ -530,7 +673,21 @@ class TransactionManager:
+ 
+     def end(self, transaction_id: str) -> None:
+         """
+-        Ends a transaction after commit-time validation.
++        Purpose:
++            Determines whether an active transaction can commit
++            by performing commit-time validation.
++
++        Inputs:
++            transaction_id: Identifier of the transaction to end.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Performs Available Copies, First Committer Wins, and SSI
++            validation in that order. Adds candidate dependency edges
++            and commits or aborts the transaction as appropriate.
++            Reports unknown transactions to standard error.
+         """
+         if transaction_id not in self.transactions:
+             print(
+@@ -577,12 +734,20 @@ class TransactionManager:
+ 
+     def available_copies_check(self, transaction_id: str) -> tuple[bool, int | None]:
+         """
+-        Checks whether any site written by the transaction failed after
+-        the write occurred and before commit.
++        Purpose:
++            Checks whether any site targeted by an executed write
++            failed after that write and before commit validation.
++
++        Inputs:
++            transaction_id: Identifier of the transaction being validated.
+ 
+-        Returns:
+-            (True, None) if validation passes.
+-            (False, site_id) if validation fails.
++        Outputs:
++            (True, None) if validation succeeds.
++            (False, site_id) if a written site failed during
++            the relevant interval.
++
++        Side Effects:
++            None.
+         """
+ 
+         transaction = self.transactions[transaction_id]
+@@ -604,12 +769,20 @@ class TransactionManager:
+         transaction_id: str
+     ) -> tuple[bool, int | None, str | None]:
+         """
+-        Checks whether another transaction committed a conflicting write
+-        after this transaction began.
++        Purpose:
++            Checks whether another transaction committed a write
++            to a conflicting variable after this transaction began.
++
++        Inputs:
++            transaction_id: Identifier of the transaction being validated.
+ 
+-        Returns:
+-            (True, None, None) if validation passes.
+-            (False, variable_id, winner_transaction_id) if it fails.
++        Outputs:
++            (True, None, None) if validation succeeds.
++            (False, variable_id, winner_transaction_id) if a
++            conflicting committed writer exists.
++
++        Side Effects:
++            None.
+         """
+ 
+         transaction = self.transactions[transaction_id]
+@@ -639,11 +812,41 @@ class TransactionManager:
+ 
+     def ssi_check(self, transaction_id: str) -> bool:
+         """
+-        Returns True if the candidate transaction may commit under SSI.
++        Purpose:
++            Determines whether the candidate transaction satisfies
++            serializable snapshot isolation validation.
++
++        Inputs:
++            transaction_id: Identifier of the candidate transaction.
++
++        Outputs:
++            True if no qualifying SSI cycle involves the candidate;
++            otherwise False.
++
++        Side Effects:
++            None.
+         """
+         return not self.serialization_graph.dangerous_cycle(transaction_id)
+ 
+     def build_candidate_edges(self, transaction_id: str):
++        """
++        Purpose:
++            Constructs rw, wr, and ww dependencies between the
++            candidate transaction and previously committed transactions.
++
++        Inputs:
++            transaction_id: Identifier of the candidate transaction.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Adds dependency edges to the global serialization graph.
++            Uses recorded read information and committed transaction
++            history to identify dependencies. WW dependencies use
++            the latest committed logical writer independently of
++            physical replica version differences.
++        """
+ 
+         transaction = self.transactions[transaction_id]
+ 
+@@ -671,20 +874,14 @@ class TransactionManager:
+                     )
+ 
+             # ww: previous committed writer -> candidate
+-            target_sites = transaction.write_sites[variable_id]
+-
+-            if target_sites:
+-                previous_version = (
+-                    self.sites[target_sites[0]]
+-                    .versions[variable_id][-1]
+-                )
+-
+-                if previous_version.writer_transaction_id is not None:
++            for committed in reversed(self.committed_transactions):
++                if variable_id in committed["written_variables"]:
+                     self.serialization_graph.add_edge(
+-                        previous_version.writer_transaction_id,
++                        committed["transaction_id"],
+                         transaction_id,
+                         "ww"
+                     )
++                    break
+ 
+         for variable_id, read_info in transaction.reads.items():
+ 
+@@ -726,6 +923,22 @@ class TransactionManager:
+                         )
+ 
+     def dump(self) -> None:
++        """
++        Purpose:
++            Displays the latest committed value of every variable
++            stored at each database site.
++
++        Inputs:
++            None beyond the current transaction manager instance.
++
++        Outputs:
++            None.
++
++        Side Effects:
++            Prints committed values in ascending site and variable
++            identifier order, including unavailable sites.
++            Does not display tentative writes or modify database state.
++        """
+         for site_id in sorted(self.sites):
+             site = self.sites[site_id]
+ 
+@@ -745,6 +958,21 @@ class TransactionManager:
+             )
+ 
+     def _is_active_transaction(self, transaction_id: str) -> bool:
++        """
++        Purpose:
++            Checks whether the specified transaction exists
++            and is currently active.
++
++        Inputs:
++            transaction_id: Identifier of the transaction.
++
++        Outputs:
++            True if the transaction exists and has ACTIVE status;
++            otherwise False.
++
++        Side Effects:
++            None.
++        """
+         transaction = self.transactions.get(transaction_id)
+ 
+         if transaction is None:

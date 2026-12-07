@@ -51,7 +51,23 @@ class Transaction:
         writer_transaction_id: str | None
     ) -> None:
         """
-        Records a successful committed read.
+        Purpose:
+            Records a successful read of a committed variable version.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+            value: Committed value returned by the read.
+            source_site: Identifier of the site serving the read.
+            commit_time: Logical commit time of the version read.
+            writer_transaction_id: Identifier of the transaction that
+                committed the version, or None for an initial value.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Updates the transaction's reads dictionary with the value,
+            source site, commit time, and writer information.
         """
         self.reads[variable_id] = {
             "value": value,
@@ -69,7 +85,23 @@ class Transaction:
         write_time: int
     ) -> None:
         """
-        Records a tentative write, its exact target sites, and execution time.
+        Purpose:
+            Records a tentative write and preserves its execution history.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+            value: Tentative integer value to be written.
+            target_sites: List of available site identifiers targeted
+                by the write.
+            write_time: Logical time at which the write executes.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Appends the write to write_history and updates tentative_writes,
+            write_sites, and write_times for the variable.
+            Does not modify committed site values.
         """
         self.write_history.append(
             {
@@ -86,6 +118,17 @@ class Transaction:
 
     def get_own_write(self, variable_id: int) -> int | None:
         """
-        Returns this transaction's tentative value for the variable, if present.
+        Purpose:
+            Retrieves the transaction's own tentative write for a variable.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+
+        Outputs:
+            The latest tentative value written by this transaction,
+            or None if the transaction has not written the variable.
+
+        Side Effects:
+            None.
         """
         return self.tentative_writes.get(variable_id)

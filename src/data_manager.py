@@ -33,6 +33,20 @@ class DataManager:
     """
 
     def __init__(self, site_id: int):
+        """
+        Purpose:
+            Initializes a database site and its committed variable versions.
+
+        Inputs:
+            site_id: Unique site identifier from 1 through 10.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Initializes site availability, failure and recovery histories,
+            and committed variable storage.
+        """
         self.site_id = site_id
         self.is_up = True
 
@@ -46,9 +60,18 @@ class DataManager:
 
     def _initialize_variables(self) -> None:
         """
-        Creates the variables stored at this site.
+        Purpose:
+            Initializes variables assigned to this site.
 
-        Every initial value is committed at logical time 0.
+        Inputs:
+            None beyond the current DataManager instance.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Populates the versions dictionary with initial committed
+            values of 10 times the variable identifier at logical time 0.
         """
 
         for variable_id in range(1, 21):
@@ -65,11 +88,19 @@ class DataManager:
 
     def _belongs_at_site(self, variable_id: int) -> bool:
         """
-        Returns True if the variable is stored at this site.
+        Purpose:
+            Determines whether a variable belongs at this site.
+            Even variables are replicated at every site.
+            Odd variables belong at site 1 + (variable_id % 10).
 
-        Even variables are replicated at every site.
-        Odd variables occur only at site:
-            1 + (variable_id mod 10)
+        Inputs:
+            variable_id: Integer identifier of the variable.
+
+        Outputs:
+            True if the variable belongs at this site; otherwise False.
+
+        Side Effects:
+            None.
         """
 
         if variable_id % 2 == 0:
@@ -81,14 +112,37 @@ class DataManager:
 
     def has_variable(self, variable_id: int) -> bool:
         """
-        Returns True if this site stores the variable.
+        Purpose:
+            Checks whether this site stores the specified variable.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+
+        Outputs:
+            True if the variable exists at this site; otherwise False.
+
+        Side Effects:
+            None.
         """
         return variable_id in self.versions
 
 
     def read_version(self, variable_id: int, start_time: int) -> Version | None:
         """
-        Returns the newest committed version visible at start_time.
+        Purpose:
+            Finds the newest committed version visible at the specified
+            snapshot time.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+            start_time: Logical snapshot start time.
+
+        Outputs:
+            The newest Version whose commit time is at or before
+            start_time, or None if no such version exists.
+
+        Side Effects:
+            None.
         """
         if not self.has_variable(variable_id):
             return None
@@ -110,7 +164,21 @@ class DataManager:
         writer_transaction_id: str
     ) -> None:
         """
-        Appends a new committed version for the variable at this site.
+        Purpose:
+            Stores a new committed version of a variable at this site.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+            value: Newly committed integer value.
+            commit_time: Logical time of the commit.
+            writer_transaction_id: Identifier of the committing transaction.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Appends a Version to the variable's committed history
+            if the variable is stored at this site.
         """
 
         if not self.has_variable(variable_id):
@@ -126,8 +194,18 @@ class DataManager:
 
     def mark_failed(self, current_time: int) -> None:
         """
-        Marks this site as failed and records the failure time.
-        Repeated failure of an already-down site has no effect.
+        Purpose:
+            Marks an available site as failed.
+
+        Inputs:
+            current_time: Logical time of the failure event.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Sets is_up to False and records the failure time.
+            Repeated failure of an already-down site has no effect.
         """
         if not self.is_up:
             return
@@ -138,8 +216,19 @@ class DataManager:
 
     def mark_recovered(self, current_time: int) -> None:
         """
-        Marks this site as recovered and records the recovery time.
-        Repeated recovery of an already-up site has no effect.
+        Purpose:
+            Marks a failed site as recovered.
+
+        Inputs:
+            current_time: Logical time of the recovery event.
+
+        Outputs:
+            None.
+
+        Side Effects:
+            Sets is_up to True and records the recovery time.
+            Repeated recovery of an already-up site has no effect.
+            Does not automatically update committed variable versions.
         """
         if self.is_up:
             return
@@ -150,8 +239,19 @@ class DataManager:
 
     def valid_read(self, variable_id: int, start_time: int) -> bool:
         """
-        Returns True if this site contains a committed version that is valid
-        for a transaction that began at start_time.
+        Purpose:
+            Determines whether a locally stored committed version is
+            valid for the specified snapshot.
+
+        Inputs:
+            variable_id: Integer identifier of the variable.
+            start_time: Logical start time of the transaction.
+
+        Outputs:
+            True if a valid snapshot version exists; otherwise False.
+
+        Side Effects:
+            None.
         """
 
         version = self.read_version(variable_id, start_time)
