@@ -1,0 +1,6 @@
+fail(2)
+begin(T1)
+W(T1,x1,111)
+recover(2)
+end(T1)
+dump()

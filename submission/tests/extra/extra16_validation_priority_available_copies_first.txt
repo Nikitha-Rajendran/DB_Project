@@ -1,0 +1,10 @@
+begin(T1)
+begin(T2)
+
+W(T1,x2,111)
+W(T2,x2,222)
+
+fail(2)
+
+end(T2)
+end(T1)
